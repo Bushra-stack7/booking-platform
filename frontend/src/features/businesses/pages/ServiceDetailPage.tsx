@@ -1,4 +1,5 @@
 import { ArrowLeft, Calendar, CheckCircle2, Clock, MapPin, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert, Badge, Card, Spinner } from '../../../components/ui/Primitives'
 import { formatDuration, formatMoney, toYyyyMmDd } from '../../../lib/date'
@@ -11,7 +12,8 @@ export function ServiceDetailPage() {
   const { data: business, isLoading, isError } = usePublicBusiness(slug)
 
   const service = business?.services?.find((s) => s.id === numericServiceId) ?? null
-  const todayInBusinessTz = business ? toYyyyMmDd(new Date(), business.timezone) : ''
+  const [currentDate] = useState(() => new Date())
+  const todayInBusinessTz = business ? toYyyyMmDd(currentDate, business.timezone) : ''
 
   const { data: todayAvailability, isLoading: loadingSlots } = useAvailability(
     slug,

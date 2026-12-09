@@ -1,12 +1,8 @@
 import { createContext } from 'react'
 import type { User } from '../../../types/models'
-import type { LoginInput, RegisterInput, UpdateProfileInput } from '../schemas/authSchemas'
+import type { LoginInput, RegisterInput, UpdateProfilePayload } from '../schemas/authSchemas'
 
-export interface UpdateProfilePayload extends Partial<UpdateProfileInput> {
-  current_password?: string
-  password?: string
-  password_confirmation?: string
-}
+export type { UpdateProfilePayload }
 
 export interface AuthContextValue {
   user: User | null

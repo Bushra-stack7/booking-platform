@@ -10,10 +10,11 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button } from '../../components/ui/Button'
-import { Badge, Card, Skeleton } from '../../components/ui/Primitives'
-import { formatMoney } from '../../lib/date'
-import { usePublicBusinesses, usePublicCategories } from './api/businessesApi'
+import { Button } from '../../../components/ui/Button'
+import { Badge, Card, Skeleton } from '../../../components/ui/Primitives'
+import { formatMoney } from '../../../lib/date'
+import type { Business, Category, Service } from '../../../types/models'
+import { usePublicBusinesses, usePublicCategories } from '../api/businessesApi'
 
 export function LandingPage() {
   const navigate = useNavigate()
@@ -166,7 +167,7 @@ export function LandingPage() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((cat) => (
+            {categories.map((cat: Category) => (
               <Link
                 key={cat.id}
                 to={`/explore?category=${encodeURIComponent(cat.name)}`}
@@ -221,7 +222,7 @@ export function LandingPage() {
           </Card>
         ) : (
           <div className="grid gap-5 md:grid-cols-3">
-            {businesses.map((biz) => (
+            {businesses.map((biz: Business) => (
               <Card key={biz.id} className="flex flex-col justify-between p-5 transition hover:border-zinc-300 hover:shadow-sm">
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -237,7 +238,7 @@ export function LandingPage() {
                   </p>
                   {biz.services && biz.services.length > 0 && (
                     <div className="mt-4 space-y-1.5 border-t border-zinc-100 pt-3">
-                      {biz.services.slice(0, 2).map((svc) => (
+                      {biz.services.slice(0, 2).map((svc: Service) => (
                         <div key={svc.id} className="flex items-center justify-between text-xs">
                           <span className="truncate font-medium text-zinc-800">{svc.name}</span>
                           <span className="shrink-0 font-semibold text-zinc-950">

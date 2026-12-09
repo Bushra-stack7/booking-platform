@@ -70,3 +70,5 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
+
+export type UpdateProfilePayload = Partial<UpdateProfileInput> & Partial<ChangePasswordInput>

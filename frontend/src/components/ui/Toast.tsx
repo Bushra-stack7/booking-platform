@@ -1,20 +1,14 @@
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react'
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 
-type ToastTone = 'success' | 'error' | 'info'
+import { ToastContext, type ToastTone } from './toastContext'
 
-interface ToastItem {
+type ToastItem = {
   id: number
   tone: ToastTone
   title: string
   description?: string
 }
-
-interface ToastContextValue {
-  notify: (toast: { tone?: ToastTone; title: string; description?: string }) => void
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
@@ -79,12 +73,3 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext)
-  if (!ctx) {
-    return {
-      notify: () => {},
-    }
-  }
-  return ctx
-}

@@ -22,7 +22,8 @@ export function RescheduleModal({
 }) {
   const tz = appointment?.business?.timezone ?? 'UTC'
   const slug = appointment?.business?.slug ?? ''
-  const todayYmd = toYyyyMmDd(new Date(), tz)
+  const [currentDate] = useState(() => new Date())
+  const todayYmd = toYyyyMmDd(currentDate, tz)
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const date = selectedDate ?? (appointment ? toYyyyMmDd(new Date(appointment.starts_at), tz) : todayYmd)

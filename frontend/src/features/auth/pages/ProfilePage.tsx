@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/FormFields'
 import { Alert, Badge, Card, PageHeader } from '../../../components/ui/Primitives'
-import { useToast } from '../../../components/ui/Toast'
+import { useToast } from '../../../components/ui/useToast'
 import { extractApiError } from '../../../lib/axios'
 import { useAuth } from '../hooks/useAuth'
 import {

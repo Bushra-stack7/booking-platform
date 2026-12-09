@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { Select, Textarea } from '../../../components/ui/FormFields'
 import { Alert, Card, Spinner } from '../../../components/ui/Primitives'
-import { useToast } from '../../../components/ui/Toast'
+import { useToast } from '../../../components/ui/useToast'
 import { extractApiError } from '../../../lib/axios'
 import { formatDuration, formatMoney, toYyyyMmDd } from '../../../lib/date'
 import type { AvailableSlot } from '../../../types/models'
@@ -29,9 +29,10 @@ export function BookAppointmentPage() {
     services.find((s) => s.id === selectedServiceId)?.id ?? services[0]?.id ?? null
   const activeService = services.find((s) => s.id === activeServiceId) ?? null
 
+  const [currentDate] = useState(() => new Date())
   const businessTodayYmd = business
-    ? toYyyyMmDd(new Date(), business.timezone)
-    : toYyyyMmDd(new Date())
+    ? toYyyyMmDd(currentDate, business.timezone)
+    : toYyyyMmDd(currentDate)
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const date = selectedDate ?? businessTodayYmd

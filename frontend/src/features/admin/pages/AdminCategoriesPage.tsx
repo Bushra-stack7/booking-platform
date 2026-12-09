@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/Button'
 import { Dialog } from '../../../components/ui/Dialog'
 import { Input, Textarea } from '../../../components/ui/FormFields'
 import { Alert, Badge, Card, EmptyState, PageHeader, Spinner } from '../../../components/ui/Primitives'
-import { useToast } from '../../../components/ui/Toast'
+import { useToast } from '../../../components/ui/useToast'
 import { extractApiError } from '../../../lib/axios'
 import type { Category } from '../../../types/models'
 import {

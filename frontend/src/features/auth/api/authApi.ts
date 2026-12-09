@@ -7,7 +7,7 @@ import type {
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
-  UpdateProfileInput,
+  UpdateProfilePayload,
 } from '../schemas/authSchemas'
 
 export const authKeys = {
@@ -44,7 +44,7 @@ export async function logoutRequest(): Promise<void> {
 }
 
 export async function updateProfileRequest(
-  payload: UpdateProfileInput & { current_password?: string; password?: string; password_confirmation?: string },
+  payload: UpdateProfilePayload,
 ): Promise<User> {
   const res = await api.patch<ItemResponse<User>>('/api/v1/auth/me', payload)
   return res.data.data
