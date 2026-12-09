@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\BusinessStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BusinessResource;
+use App\Http\Resources\CategoryResource;
+use App\Models\Appointment;
 use App\Models\Business;
+use App\Models\Category;
 use App\Models\Service;
 use App\Services\AvailabilityService;
 use Illuminate\Http\JsonResponse;
@@ -13,6 +17,20 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PublicBusinessController extends Controller
 {
+    public function categories(): AnonymousResourceCollection
+    {
+        $categories = Category::query()
+            ->active()
+            ->withCount([
+                'businesses' => fn ($q) => $q->where('status', BusinessStatus::Approved->value),
+            ])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return CategoryResource::collection($categories);
+    }
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = Business::query()
@@ -35,14 +53,24 @@ class PublicBusinessController extends Controller
         }
 
         if ($category = trim((string) $request->query('category', ''))) {
-            $query->where('category', $category);
+            $query->where(function ($q) use ($category): void {
+                $q->where('category', $category)
+                    ->orWhereHas('categoryRecord', fn ($cq) => $cq->where('slug', $category)->orWhere('name', $category));
+            });
         }
 
         if ($city = trim((string) $request->query('city', ''))) {
             $query->where('city', 'like', "%{$city}%");
         }
 
-        $businesses = $query->orderBy('name')->paginate(12);
+        $sort = (string) $request->query('sort', 'name');
+        if ($sort === 'newest') {
+            $query->latest();
+        } else {
+            $query->orderBy('name');
+        }
+
+        $businesses = $query->paginate(12);
 
         return BusinessResource::collection($businesses);
     }
@@ -69,6 +97,7 @@ class PublicBusinessController extends Controller
         $validated = $request->validate([
             'service_id' => ['required', 'integer'],
             'date' => ['required', 'date_format:Y-m-d'],
+            'exclude_appointment_id' => ['sometimes', 'nullable', 'integer'],
         ]);
 
         $business = Business::query()->approved()->where('slug', $slug)->firstOrFail();
@@ -78,7 +107,26 @@ class PublicBusinessController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
-        $slots = $availabilityService->getAvailableSlots($business, $service, $validated['date']);
+        $excludeAppointmentId = null;
+        if (! empty($validated['exclude_appointment_id']) && $request->user() !== null) {
+            $candidate = Appointment::query()
+                ->where('id', (int) $validated['exclude_appointment_id'])
+                ->where('business_id', $business->id)
+                ->where('client_id', $request->user()->id)
+                ->first();
+
+            if ($candidate !== null) {
+                $excludeAppointmentId = $candidate->id;
+            }
+        }
+
+        $slots = $availabilityService->getAvailableSlots(
+            $business,
+            $service,
+            $validated['date'],
+            null,
+            $excludeAppointmentId,
+        );
 
         return response()->json([
             'data' => [

@@ -13,9 +13,10 @@ export function PageNavigation({
   if (meta.last_page <= 1) return null
 
   return (
-    <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
-      <p className="text-sm text-slate-500">
-        Showing {meta.from ?? 0}–{meta.to ?? 0} of {meta.total}
+    <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <p className="text-xs font-medium text-zinc-500">
+        Showing <span className="text-zinc-900">{meta.from ?? 0}–{meta.to ?? 0}</span> of{' '}
+        <span className="text-zinc-900">{meta.total}</span>
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -27,8 +28,8 @@ export function PageNavigation({
           <ChevronLeft className="h-4 w-4" />
           Previous
         </Button>
-        <span className="text-sm text-slate-600">
-          Page {meta.current_page} of {meta.last_page}
+        <span className="px-2 text-xs font-medium text-zinc-600">
+          Page {meta.current_page} / {meta.last_page}
         </span>
         <Button
           size="sm"

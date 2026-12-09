@@ -17,7 +17,18 @@ abstract class AbstractBusinessRequest extends FormRequest
         return [
             'name' => [$req, 'required', 'string', 'min:2', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'category' => [$req, 'required', 'string', 'min:2', 'max:80'],
+            'category_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('categories', 'id')->where('is_active', true),
+            ],
+            'category' => [
+                $isUpdate ? 'sometimes' : 'required_without:category_id',
+                'nullable',
+                'string',
+                'min:2',
+                'max:80',
+            ],
             'phone' => [$req, 'required', 'string', 'min:5', 'max:30'],
             'email' => [$req, 'required', 'email', 'max:255'],
             'address' => [$req, 'required', 'string', 'min:3', 'max:255'],

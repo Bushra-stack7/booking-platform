@@ -8,6 +8,7 @@ use App\Http\Requests\Owner\StoreBusinessRequest;
 use App\Http\Requests\Owner\UpdateBusinessRequest;
 use App\Http\Resources\BusinessResource;
 use App\Models\Business;
+use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -29,7 +30,7 @@ class BusinessController extends Controller
 
     public function store(StoreBusinessRequest $request): JsonResponse
     {
-        $validated = $request->validated();
+        $validated = $this->resolveCategoryFields($request->validated());
         $baseSlug = Str::slug($validated['name']);
         $slug = $baseSlug !== '' ? $baseSlug : 'business';
         if (Business::withTrashed()->where('slug', $slug)->exists()) {
@@ -67,10 +68,39 @@ class BusinessController extends Controller
 
     public function update(UpdateBusinessRequest $request, Business $business): JsonResponse
     {
-        $business->update($request->validated());
+        $validated = $this->resolveCategoryFields($request->validated());
+        $business->update($validated);
 
         return (new BusinessResource($business->fresh()))
             ->response()
             ->setStatusCode(Response::HTTP_OK);
+    }
+
+    /**
+     * Keep category_id and category name synchronized.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function resolveCategoryFields(array $validated): array
+    {
+        if (! empty($validated['category_id'])) {
+            $category = Category::query()->find($validated['category_id']);
+            if ($category !== null) {
+                $validated['category_id'] = $category->id;
+                $validated['category'] = $category->name;
+            }
+        } elseif (! empty($validated['category'])) {
+            $category = Category::query()
+                ->where('name', $validated['category'])
+                ->orWhere('slug', $validated['category'])
+                ->first();
+            if ($category !== null) {
+                $validated['category_id'] = $category->id;
+                $validated['category'] = $category->name;
+            }
+        }
+
+        return $validated;
     }
 }

@@ -4,7 +4,7 @@ import type { ItemResponse, PaginatedResponse } from '../../../types/api'
 import type { Appointment, TimeOff } from '../../../types/models'
 
 export const calendarKeys = {
-  appointments: (businessId: number, params: Record<string, string | undefined>) =>
+  appointments: (businessId: number, params: Record<string, string | number | undefined>) =>
     ['owner', 'businesses', businessId, 'appointments', params] as const,
   timeOffs: (businessId: number, params: Record<string, string | undefined>) =>
     ['owner', 'businesses', businessId, 'time-offs', params] as const,
@@ -12,7 +12,7 @@ export const calendarKeys = {
 
 export function useOwnerAppointments(
   businessId: number | undefined,
-  params: { from?: string; to?: string; status?: string },
+  params: { from?: string; to?: string; status?: string; reschedule_status?: string; search?: string; page?: number; per_page?: number },
 ) {
   return useQuery({
     queryKey: calendarKeys.appointments(businessId ?? 0, params),
@@ -22,6 +22,23 @@ export function useOwnerAppointments(
         { params },
       )
       return res.data.data
+    },
+    enabled: Boolean(businessId),
+  })
+}
+
+export function useOwnerBookingsPaginated(
+  businessId: number | undefined,
+  params: { from?: string; to?: string; status?: string; reschedule_status?: string; search?: string; page?: number; per_page?: number },
+) {
+  return useQuery({
+    queryKey: calendarKeys.appointments(businessId ?? 0, params),
+    queryFn: async () => {
+      const res = await api.get<PaginatedResponse<Appointment>>(
+        `/api/v1/owner/businesses/${businessId}/appointments`,
+        { params },
+      )
+      return res.data
     },
     enabled: Boolean(businessId),
   })
@@ -65,6 +82,39 @@ export function useTransitionOwnerAppointment(businessId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['owner', 'businesses', businessId] })
       queryClient.invalidateQueries({ queryKey: ['availability'] })
+    },
+  })
+}
+
+export function useApproveReschedule(businessId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ appointmentId, note }: { appointmentId: number; note?: string }) => {
+      const res = await api.post<ItemResponse<Appointment>>(
+        `/api/v1/owner/businesses/${businessId}/appointments/${appointmentId}/reschedule/approve`,
+        note ? { note } : {},
+      )
+      return res.data.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['owner', 'businesses', businessId] })
+      queryClient.invalidateQueries({ queryKey: ['availability'] })
+    },
+  })
+}
+
+export function useRejectReschedule(businessId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ appointmentId, note }: { appointmentId: number; note?: string }) => {
+      const res = await api.post<ItemResponse<Appointment>>(
+        `/api/v1/owner/businesses/${businessId}/appointments/${appointmentId}/reschedule/reject`,
+        note ? { note } : {},
+      )
+      return res.data.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['owner', 'businesses', businessId] })
     },
   })
 }

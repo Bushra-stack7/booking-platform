@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const businessSchema = z.object({
   name: z.string().min(2, 'Business name is required.').max(150),
   description: z.string().max(2000).optional().or(z.literal('')),
+  category_id: z.coerce.number().int().positive('Please select a category.').optional().nullable(),
   category: z.string().min(2, 'Category is required.').max(80),
   phone: z.string().min(5, 'Phone is required.').max(30),
   email: z.string().email('Valid email is required.'),

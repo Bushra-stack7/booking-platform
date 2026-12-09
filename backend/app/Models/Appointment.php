@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\RescheduleStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,7 +33,12 @@ class Appointment extends Model
             'ends_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'confirmed_at' => 'datetime',
+            'reschedule_requested_starts_at' => 'datetime',
+            'reschedule_requested_ends_at' => 'datetime',
+            'reschedule_requested_at' => 'datetime',
+            'reschedule_responded_at' => 'datetime',
             'status' => AppointmentStatus::class,
+            'reschedule_status' => RescheduleStatus::class,
             'duration_minutes_snapshot' => 'integer',
             'price_cents_snapshot' => 'integer',
         ];

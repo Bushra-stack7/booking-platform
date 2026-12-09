@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\Owner;
 
+use App\Actions\Appointments\RespondRescheduleAction;
 use App\Actions\Appointments\TransitionAppointmentStatusAction;
 use App\Enums\AppointmentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Appointments\CancelAppointmentRequest;
+use App\Http\Requests\Appointments\RespondRescheduleRequest;
 use App\Http\Resources\AppointmentResource;
 use App\Models\Appointment;
 use App\Models\Business;
@@ -32,9 +34,24 @@ class OwnerAppointmentController extends Controller
         if ($status = $request->query('status')) {
             $query->where('status', $status);
         }
+        if ($rescheduleStatus = $request->query('reschedule_status')) {
+            $query->where('reschedule_status', $rescheduleStatus);
+        }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search): void {
+                $q->where('reference_code', 'like', "%{$search}%")
+                    ->orWhere('service_name_snapshot', 'like', "%{$search}%")
+                    ->orWhereHas('client', function ($cq) use ($search): void {
+                        $cq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $perPage = min(100, max(10, (int) $request->query('per_page', 50)));
 
         return AppointmentResource::collection(
-            $query->orderBy('starts_at')->paginate(50),
+            $query->orderBy('starts_at')->paginate($perPage),
         );
     }
 
@@ -79,6 +96,36 @@ class OwnerAppointmentController extends Controller
             $action,
             $request->validated('reason') ?? 'Cancelled by business owner',
         );
+    }
+
+    public function approveReschedule(
+        RespondRescheduleRequest $request,
+        Business $business,
+        Appointment $appointment,
+        RespondRescheduleAction $action,
+    ): JsonResponse {
+        $this->authorize('manage', $business);
+
+        $updated = $action->approve($appointment, $request->user(), $request->validated('note'));
+
+        return (new AppointmentResource($updated))
+            ->response()
+            ->setStatusCode(Response::HTTP_OK);
+    }
+
+    public function rejectReschedule(
+        RespondRescheduleRequest $request,
+        Business $business,
+        Appointment $appointment,
+        RespondRescheduleAction $action,
+    ): JsonResponse {
+        $this->authorize('manage', $business);
+
+        $updated = $action->reject($appointment, $request->user(), $request->validated('note'));
+
+        return (new AppointmentResource($updated))
+            ->response()
+            ->setStatusCode(Response::HTTP_OK);
     }
 
     public function updateNotes(Request $request, Business $business, Appointment $appointment): JsonResponse

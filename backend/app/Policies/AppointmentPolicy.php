@@ -21,6 +21,11 @@ class AppointmentPolicy
             || $user->isAdmin();
     }
 
+    public function reschedule(User $user, Appointment $appointment): bool
+    {
+        return $appointment->client_id === $user->id;
+    }
+
     public function manageAsOwner(User $user, Appointment $appointment): bool
     {
         return $user->isBusinessOwner() && $appointment->business->owner_id === $user->id;

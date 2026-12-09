@@ -35,6 +35,13 @@ class AppointmentResource extends JsonResource
             'cancellation_reason' => $this->cancellation_reason,
             'confirmed_at' => $this->confirmed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'reschedule_status' => $this->reschedule_status?->value,
+            'reschedule_requested_starts_at' => $this->reschedule_requested_starts_at?->toIso8601String(),
+            'reschedule_requested_ends_at' => $this->reschedule_requested_ends_at?->toIso8601String(),
+            'reschedule_reason' => $this->reschedule_reason,
+            'reschedule_requested_at' => $this->reschedule_requested_at?->toIso8601String(),
+            'reschedule_responded_at' => $this->reschedule_responded_at?->toIso8601String(),
+            'reschedule_response_note' => $this->reschedule_response_note,
             'created_at' => $this->created_at?->toIso8601String(),
             'business' => $this->whenLoaded('business', fn () => [
                 'id' => $this->business->id,

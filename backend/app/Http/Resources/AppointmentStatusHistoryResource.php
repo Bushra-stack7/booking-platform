@@ -18,6 +18,7 @@ class AppointmentStatusHistoryResource extends JsonResource
             'from_status' => $this->from_status,
             'to_status' => $this->to_status,
             'reason' => $this->reason,
+            'metadata' => $this->metadata,
             'changed_by' => $this->whenLoaded('changedByUser', fn () => $this->changedByUser ? [
                 'id' => $this->changedByUser->id,
                 'name' => $this->changedByUser->name,

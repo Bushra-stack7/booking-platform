@@ -3,9 +3,12 @@
 namespace App\Services;
 
 use App\Enums\AppointmentStatus;
+use App\Exceptions\SlotUnavailableException;
+use App\Models\Appointment;
 use App\Models\Business;
 use App\Models\Service;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 
 class AvailabilityService
 {
@@ -19,6 +22,7 @@ class AvailabilityService
         Service $service,
         string $dateYmd,
         ?CarbonImmutable $now = null,
+        ?int $excludeAppointmentId = null,
     ): array {
         if (! $business->isApproved() || $service->business_id !== $business->id || ! $service->is_active) {
             return [];
@@ -58,14 +62,19 @@ class AvailabilityService
             ->where('ends_at', '>', $dayStartUtc)
             ->get(['starts_at', 'ends_at']);
 
-        $blockingAppointments = $business->appointments()
+        $blockingQuery = $business->appointments()
             ->whereIn('status', AppointmentStatus::blockingValues())
             ->where('starts_at', '<', $dayEndUtc)
-            ->where('ends_at', '>', $dayStartUtc)
-            ->get(['starts_at', 'ends_at']);
+            ->where('ends_at', '>', $dayStartUtc);
+
+        if ($excludeAppointmentId !== null) {
+            $blockingQuery->where('id', '!=', $excludeAppointmentId);
+        }
+
+        $blockingAppointments = $blockingQuery->get(['starts_at', 'ends_at']);
 
         $minStartUtc = $nowUtc->addMinutes($business->booking_lead_time_minutes);
-        $maxEndUtc = $nowUtc->addDays($business->max_advance_booking_days)->setTimezone($tz)->endOfDay()->utc();
+        $maxEndUtc = $maxDateLocal->endOfDay()->utc();
         $interval = max(5, (int) $business->slot_interval_minutes);
         $duration = (int) $service->duration_minutes;
 
@@ -102,6 +111,131 @@ class AvailabilityService
         }
 
         return $slots;
+    }
+
+    /**
+     * Validate that a UTC booking window respects lead time, advance window, business hours, and slot grid.
+     *
+     * @throws ValidationException
+     */
+    public function assertValidBookingWindow(
+        Business $business,
+        CarbonImmutable $startsAtUtc,
+        CarbonImmutable $endsAtUtc,
+        CarbonImmutable $nowUtc,
+        string $field = 'starts_at',
+    ): void {
+        $tz = $business->timezone ?: 'UTC';
+        $minStartUtc = $nowUtc->addMinutes($business->booking_lead_time_minutes);
+
+        if ($startsAtUtc->lt($minStartUtc)) {
+            throw ValidationException::withMessages([
+                $field => ["Appointments must be booked at least {$business->booking_lead_time_minutes} minutes in advance."],
+            ]);
+        }
+
+        $maxEndUtc = $nowUtc
+            ->setTimezone($tz)
+            ->startOfDay()
+            ->addDays($business->max_advance_booking_days)
+            ->endOfDay()
+            ->utc();
+
+        if ($startsAtUtc->gt($maxEndUtc)) {
+            throw ValidationException::withMessages([
+                $field => ["Appointments cannot be booked more than {$business->max_advance_booking_days} days in advance."],
+            ]);
+        }
+
+        $localStart = $startsAtUtc->setTimezone($tz);
+        $localEnd = $endsAtUtc->setTimezone($tz);
+
+        if ($localStart->toDateString() !== $localEnd->toDateString()) {
+            throw ValidationException::withMessages([
+                $field => ['Appointment cannot cross midnight in the business timezone.'],
+            ]);
+        }
+
+        $shifts = $business->workingHours()
+            ->where('day_of_week', $localStart->dayOfWeek)
+            ->where('is_closed', false)
+            ->get();
+
+        $interval = max(5, (int) $business->slot_interval_minutes);
+        $fitsInsideWorkingHours = false;
+
+        foreach ($shifts as $shift) {
+            $shiftStart = $localStart->startOfDay()->setTimeFromTimeString((string) $shift->start_time);
+            $shiftEnd = $localStart->startOfDay()->setTimeFromTimeString((string) $shift->end_time);
+
+            if ($localStart->gte($shiftStart) && $localEnd->lte($shiftEnd)) {
+                $offsetMinutes = (int) $shiftStart->diffInMinutes($localStart, false);
+                if (
+                    $localStart->second === 0
+                    && $offsetMinutes % $interval === 0
+                    && $shiftStart->addMinutes($offsetMinutes)->equalTo($localStart)
+                ) {
+                    $fitsInsideWorkingHours = true;
+                    break;
+                }
+            }
+        }
+
+        if (! $fitsInsideWorkingHours) {
+            throw ValidationException::withMessages([
+                $field => ['The selected time falls outside the business working hours or slot schedule.'],
+            ]);
+        }
+    }
+
+    /**
+     * Assert that no time-offs, business appointments, or client appointments overlap the requested window.
+     *
+     * @throws SlotUnavailableException
+     */
+    public function assertNoConflicts(
+        Business $lockedBusiness,
+        int $clientId,
+        CarbonImmutable $startsAtUtc,
+        CarbonImmutable $endsAtUtc,
+        ?int $excludeAppointmentId = null,
+        string $field = 'starts_at',
+    ): void {
+        $hasTimeOffOverlap = $lockedBusiness->timeOffs()
+            ->where('starts_at', '<', $endsAtUtc)
+            ->where('ends_at', '>', $startsAtUtc)
+            ->exists();
+
+        if ($hasTimeOffOverlap) {
+            throw new SlotUnavailableException('The business is unavailable during the selected time.', $field);
+        }
+
+        $businessOverlapQuery = $lockedBusiness->appointments()
+            ->whereIn('status', AppointmentStatus::blockingValues())
+            ->where('starts_at', '<', $endsAtUtc)
+            ->where('ends_at', '>', $startsAtUtc);
+
+        if ($excludeAppointmentId !== null) {
+            $businessOverlapQuery->where('id', '!=', $excludeAppointmentId);
+        }
+
+        if ($businessOverlapQuery->exists()) {
+            throw new SlotUnavailableException('The selected time slot is already booked.', $field);
+        }
+
+        $clientOverlapQuery = Appointment::query()
+            ->where('client_id', $clientId)
+            ->whereIn('status', AppointmentStatus::blockingValues())
+            ->where('starts_at', '<', $endsAtUtc)
+            ->where('ends_at', '>', $startsAtUtc);
+
+        if ($excludeAppointmentId !== null) {
+            $clientOverlapQuery->where('id', '!=', $excludeAppointmentId);
+        }
+
+        if ($clientOverlapQuery->exists()) {
+            throw new SlotUnavailableException('You already have another appointment scheduled during this time.', $field);
+        }
     }
 
     /**

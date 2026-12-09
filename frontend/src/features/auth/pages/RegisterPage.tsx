@@ -48,10 +48,10 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center px-4 py-12">
+    <div className="mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center py-8">
       <div className="mb-6 text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Create your account</h1>
-        <p className="mt-1 text-sm text-slate-500">Book services or list your own business</p>
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Create your account</h1>
+        <p className="mt-1 text-sm text-zinc-500">Book local specialists or manage your own business</p>
       </div>
 
       <Card className="p-6">
@@ -59,37 +59,39 @@ export function RegisterPage() {
           {serverError && <Alert tone="rose" message={serverError} />}
 
           <div>
-            <span className="mb-2 block text-sm font-medium text-slate-700">Account type</span>
+            <span className="mb-2 block text-xs font-semibold tracking-wide text-zinc-700">
+              Account type
+            </span>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setValue('role', 'client')}
-                className={`flex items-center gap-2.5 rounded-xl border p-3 text-left text-sm transition ${
+                className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-left text-sm transition ${
                   selectedRole === 'client'
-                    ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
-                    : 'border-slate-200 hover:bg-slate-50'
+                    ? 'border-teal-700 bg-teal-50/70 text-zinc-950 ring-1 ring-teal-700'
+                    : 'border-zinc-200 hover:bg-zinc-50'
                 }`}
               >
-                <UserRound className="h-5 w-5 shrink-0 text-indigo-600" />
+                <UserRound className="h-5 w-5 shrink-0 text-teal-700" />
                 <div>
                   <div className="font-semibold">Client</div>
-                  <div className="text-xs text-slate-500">Book appointments</div>
+                  <div className="text-xs text-zinc-500">Book appointments</div>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setValue('role', 'business_owner')}
-                className={`flex items-center gap-2.5 rounded-xl border p-3 text-left text-sm transition ${
+                className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-left text-sm transition ${
                   selectedRole === 'business_owner'
-                    ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
-                    : 'border-slate-200 hover:bg-slate-50'
+                    ? 'border-teal-700 bg-teal-50/70 text-zinc-950 ring-1 ring-teal-700'
+                    : 'border-zinc-200 hover:bg-zinc-50'
                 }`}
               >
-                <Building2 className="h-5 w-5 shrink-0 text-indigo-600" />
+                <Building2 className="h-5 w-5 shrink-0 text-teal-700" />
                 <div>
                   <div className="font-semibold">Business Owner</div>
-                  <div className="text-xs text-slate-500">Accept reservations</div>
+                  <div className="text-xs text-zinc-500">Accept reservations</div>
                 </div>
               </button>
             </div>
@@ -135,14 +137,14 @@ export function RegisterPage() {
             />
           </div>
 
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
+          <Button type="submit" variant="secondary" className="w-full" isLoading={isSubmitting}>
             Create account
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-slate-600">
+        <p className="mt-5 text-center text-sm text-zinc-600">
           Already registered?{' '}
-          <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+          <Link to="/login" className="font-semibold text-teal-700 hover:text-teal-800">
             Sign in
           </Link>
         </p>

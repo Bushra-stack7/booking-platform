@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class AdminUserController extends Controller
@@ -46,8 +47,18 @@ class AdminUserController extends Controller
             'is_active' => ['required', 'boolean'],
         ]);
 
-        $user->is_active = (bool) $validated['is_active'];
+        $nextActive = (bool) $validated['is_active'];
+        $user->is_active = $nextActive;
         $user->save();
+
+        if (! $nextActive) {
+            $user->tokens()->delete();
+            if (config('session.driver') === 'database') {
+                DB::table((string) config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->delete();
+            }
+        }
 
         return (new UserResource($user))
             ->response()

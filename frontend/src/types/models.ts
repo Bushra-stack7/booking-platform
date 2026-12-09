@@ -1,6 +1,7 @@
 export type UserRole = 'client' | 'business_owner' | 'admin'
-export type BusinessStatus = 'pending' | 'approved' | 'suspended'
+export type BusinessStatus = 'pending' | 'approved' | 'rejected' | 'suspended'
 export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show'
+export type RescheduleStatus = 'pending' | 'approved' | 'rejected'
 
 export interface User {
   id: number
@@ -10,6 +11,18 @@ export interface User {
   role: UserRole
   is_active: boolean
   email_verified_at: string | null
+  created_at: string
+}
+
+export interface Category {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+  icon: string | null
+  is_active: boolean
+  sort_order: number
+  businesses_count?: number
   created_at: string
 }
 
@@ -45,6 +58,7 @@ export interface TimeOff {
 export interface Business {
   id: number
   owner_id: number
+  category_id: number | null
   name: string
   slug: string
   description: string | null
@@ -55,10 +69,13 @@ export interface Business {
   city: string
   timezone: string
   status: BusinessStatus
+  moderation_reason: string | null
   auto_confirm_bookings: boolean
   slot_interval_minutes: number
   booking_lead_time_minutes: number
   max_advance_booking_days: number
+  services_count?: number
+  appointments_count?: number
   created_at: string
   owner?: Pick<User, 'id' | 'name' | 'email'>
   services?: Service[]
@@ -70,6 +87,7 @@ export interface AppointmentStatusHistory {
   from_status: string | null
   to_status: AppointmentStatus
   reason: string | null
+  metadata?: Record<string, unknown> | null
   changed_by: Pick<User, 'id' | 'name' | 'role'> | null
   created_at: string
 }
@@ -92,6 +110,13 @@ export interface Appointment {
   cancellation_reason: string | null
   confirmed_at: string | null
   cancelled_at: string | null
+  reschedule_status: RescheduleStatus | null
+  reschedule_requested_starts_at: string | null
+  reschedule_requested_ends_at: string | null
+  reschedule_reason: string | null
+  reschedule_requested_at: string | null
+  reschedule_responded_at: string | null
+  reschedule_response_note: string | null
   created_at: string
   business?: Pick<Business, 'id' | 'name' | 'slug' | 'city' | 'address' | 'phone' | 'timezone'>
   client?: Pick<User, 'id' | 'name' | 'email' | 'phone'>
@@ -105,16 +130,27 @@ export interface AvailableSlot {
   local_end: string
 }
 
+export interface TopServiceStat {
+  service_id: number
+  name: string
+  bookings_count: number
+  revenue_cents: number
+}
+
 export interface OwnerDashboardStats {
   total_appointments: number
   upcoming_appointments: number
   pending_appointments: number
+  confirmed_appointments: number
   completed_appointments: number
   cancelled_appointments: number
   no_show_appointments: number
+  pending_reschedules: number
+  monthly_appointments: number
   total_revenue_cents: number
   monthly_revenue_cents: number
   active_services_count: number
+  top_services: TopServiceStat[]
 }
 
 export interface AdminDashboardStats {
@@ -123,7 +159,14 @@ export interface AdminDashboardStats {
   total_businesses: number
   pending_businesses: number
   approved_businesses: number
+  rejected_businesses: number
   suspended_businesses: number
   total_appointments: number
+  pending_appointments: number
+  confirmed_appointments: number
+  completed_appointments: number
+  cancelled_appointments: number
+  total_categories: number
+  active_categories: number
   completed_revenue_cents: number
 }

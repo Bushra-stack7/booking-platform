@@ -6,11 +6,13 @@ import type {
   Appointment,
   Business,
   BusinessStatus,
+  Category,
   User,
 } from '../../../types/models'
 
 export const adminKeys = {
   dashboard: ['admin', 'dashboard'] as const,
+  categories: ['admin', 'categories'] as const,
   businesses: (params: Record<string, string | number | undefined>) =>
     ['admin', 'businesses', params] as const,
   users: (params: Record<string, string | number | undefined>) =>
@@ -29,10 +31,77 @@ export function useAdminDashboard() {
   })
 }
 
+export function useAdminCategories() {
+  return useQuery({
+    queryKey: adminKeys.categories,
+    queryFn: async () => {
+      const res = await api.get<{ data: Category[] }>('/api/v1/admin/categories')
+      return res.data.data
+    },
+  })
+}
+
+export interface CategoryPayload {
+  name: string
+  description?: string
+  icon?: string
+  is_active: boolean
+  sort_order: number
+}
+
+export function useCreateAdminCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CategoryPayload) => {
+      const res = await api.post<ItemResponse<Category>>('/api/v1/admin/categories', payload)
+      return res.data.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.categories })
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard })
+    },
+  })
+}
+
+export function useUpdateAdminCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ categoryId, payload }: { categoryId: number; payload: Partial<CategoryPayload> }) => {
+      const res = await api.put<ItemResponse<Category>>(
+        `/api/v1/admin/categories/${categoryId}`,
+        payload,
+      )
+      return res.data.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.categories })
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'businesses'] })
+      queryClient.invalidateQueries({ queryKey: ['businesses', 'public'] })
+    },
+  })
+}
+
+export function useDeleteAdminCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (categoryId: number) => {
+      await api.delete(`/api/v1/admin/categories/${categoryId}`)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.categories })
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+      queryClient.invalidateQueries({ queryKey: adminKeys.dashboard })
+    },
+  })
+}
+
 export function useAdminAppointments(params: {
   status?: string
   from?: string
   to?: string
+  search?: string
   page?: number
 }) {
   return useQuery({
@@ -42,6 +111,23 @@ export function useAdminAppointments(params: {
         params,
       })
       return res.data
+    },
+  })
+}
+
+export function useCancelAdminAppointment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ appointmentId, reason }: { appointmentId: number; reason?: string }) => {
+      const res = await api.post<ItemResponse<Appointment>>(
+        `/api/v1/admin/appointments/${appointmentId}/cancel`,
+        reason ? { reason } : {},
+      )
+      return res.data.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin'] })
+      queryClient.invalidateQueries({ queryKey: ['availability'] })
     },
   })
 }
@@ -59,21 +145,35 @@ export function useAdminBusinesses(params: { status?: string; search?: string; p
 export function useUpdateAdminBusinessStatus() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ businessId, status }: { businessId: number; status: BusinessStatus }) => {
+    mutationFn: async ({
+      businessId,
+      status,
+      moderation_reason,
+    }: {
+      businessId: number
+      status: BusinessStatus
+      moderation_reason?: string
+    }) => {
       const res = await api.patch<ItemResponse<Business>>(
         `/api/v1/admin/businesses/${businessId}/status`,
-        { status },
+        { status, moderation_reason },
       )
       return res.data.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin'] })
       queryClient.invalidateQueries({ queryKey: ['businesses', 'public'] })
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
     },
   })
 }
 
-export function useAdminUsers(params: { role?: string; search?: string; page?: number }) {
+export function useAdminUsers(params: {
+  role?: string
+  is_active?: string
+  search?: string
+  page?: number
+}) {
   return useQuery({
     queryKey: adminKeys.users(params),
     queryFn: async () => {

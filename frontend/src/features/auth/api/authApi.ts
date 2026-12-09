@@ -2,7 +2,13 @@ import { AxiosError } from 'axios'
 import { api, ensureCsrfCookie } from '../../../lib/axios'
 import type { ItemResponse } from '../../../types/api'
 import type { User } from '../../../types/models'
-import type { LoginInput, RegisterInput, UpdateProfileInput } from '../schemas/authSchemas'
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  UpdateProfileInput,
+} from '../schemas/authSchemas'
 
 export const authKeys = {
   me: ['auth', 'me'] as const,
@@ -37,7 +43,21 @@ export async function logoutRequest(): Promise<void> {
   await api.post('/api/v1/auth/logout')
 }
 
-export async function updateProfileRequest(payload: UpdateProfileInput): Promise<User> {
+export async function updateProfileRequest(
+  payload: UpdateProfileInput & { current_password?: string; password?: string; password_confirmation?: string },
+): Promise<User> {
   const res = await api.patch<ItemResponse<User>>('/api/v1/auth/me', payload)
   return res.data.data
+}
+
+export async function forgotPasswordRequest(payload: ForgotPasswordInput): Promise<{ message: string }> {
+  await ensureCsrfCookie()
+  const res = await api.post<{ message: string }>('/api/v1/auth/forgot-password', payload)
+  return res.data
+}
+
+export async function resetPasswordRequest(payload: ResetPasswordInput): Promise<{ message: string }> {
+  await ensureCsrfCookie()
+  const res = await api.post<{ message: string }>('/api/v1/auth/reset-password', payload)
+  return res.data
 }

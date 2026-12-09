@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../lib/axios'
 import type { ItemResponse, PaginatedResponse } from '../../../types/api'
-import type { Business } from '../../../types/models'
+import type { Business, Category } from '../../../types/models'
 import type { BusinessFormInput } from '../schemas/businessSchemas'
 
 export const businessKeys = {
+  categories: ['categories', 'public'] as const,
   publicList: (filters: Record<string, string | number | undefined>) =>
     ['businesses', 'public', filters] as const,
   publicDetail: (slug: string) => ['businesses', 'public', slug] as const,
@@ -12,10 +13,22 @@ export const businessKeys = {
   ownerDetail: (id: number) => ['owner', 'businesses', id] as const,
 }
 
+export function usePublicCategories() {
+  return useQuery({
+    queryKey: businessKeys.categories,
+    queryFn: async () => {
+      const res = await api.get<{ data: Category[] }>('/api/v1/categories')
+      return res.data.data
+    },
+    staleTime: 5 * 60_000,
+  })
+}
+
 export function usePublicBusinesses(filters: {
   search?: string
   category?: string
   city?: string
+  sort?: string
   page?: number
 }) {
   return useQuery({
@@ -40,13 +53,14 @@ export function usePublicBusiness(slug: string) {
   })
 }
 
-export function useOwnerBusinesses() {
+export function useOwnerBusinesses(enabled = true) {
   return useQuery({
     queryKey: businessKeys.ownerList,
     queryFn: async () => {
       const res = await api.get<{ data: Business[] }>('/api/v1/owner/businesses')
       return res.data.data
     },
+    enabled,
   })
 }
 

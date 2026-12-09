@@ -29,7 +29,7 @@ export function CancelBookingModal({
       open={open}
       onClose={onClose}
       title={`Cancel booking ${referenceCode}`}
-      description="The time slot will be released immediately for other clients."
+      description="This time slot will be released immediately."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Textarea

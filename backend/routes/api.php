@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Admin\AdminAppointmentController;
 use App\Http\Controllers\Api\V1\Admin\AdminBusinessController;
+use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
@@ -21,6 +22,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
         Route::middleware('throttle:auth')->group(function (): void {
             Route::post('/register', [AuthController::class, 'register']);
             Route::post('/login', [AuthController::class, 'login']);
+            Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+            Route::post('/reset-password', [AuthController::class, 'resetPassword']);
         });
 
         Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
@@ -31,6 +34,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
     });
 
     // Public business discovery & live availability
+    Route::get('/categories', [PublicBusinessController::class, 'categories']);
     Route::get('/businesses', [PublicBusinessController::class, 'index']);
     Route::get('/businesses/{slug}', [PublicBusinessController::class, 'show']);
     Route::get('/businesses/{slug}/availability', [PublicBusinessController::class, 'availability']);
@@ -41,6 +45,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
         Route::post('/appointments', [ClientAppointmentController::class, 'store'])->middleware('throttle:bookings');
         Route::get('/appointments/{appointment}', [ClientAppointmentController::class, 'show']);
         Route::post('/appointments/{appointment}/cancel', [ClientAppointmentController::class, 'cancel']);
+        Route::post('/appointments/{appointment}/reschedule-request', [ClientAppointmentController::class, 'rescheduleRequest']);
     });
 
     // Business owner endpoints
@@ -71,6 +76,8 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::post('/businesses/{business}/appointments/{appointment}/complete', [OwnerAppointmentController::class, 'complete']);
             Route::post('/businesses/{business}/appointments/{appointment}/no-show', [OwnerAppointmentController::class, 'noShow']);
             Route::post('/businesses/{business}/appointments/{appointment}/cancel', [OwnerAppointmentController::class, 'cancel']);
+            Route::post('/businesses/{business}/appointments/{appointment}/reschedule/approve', [OwnerAppointmentController::class, 'approveReschedule']);
+            Route::post('/businesses/{business}/appointments/{appointment}/reschedule/reject', [OwnerAppointmentController::class, 'rejectReschedule']);
             Route::patch('/businesses/{business}/appointments/{appointment}/notes', [OwnerAppointmentController::class, 'updateNotes']);
         });
 
@@ -79,10 +86,15 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
         ->middleware(['auth:sanctum', 'active', 'role:admin'])
         ->group(function (): void {
             Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+            Route::get('/categories', [AdminCategoryController::class, 'index']);
+            Route::post('/categories', [AdminCategoryController::class, 'store']);
+            Route::put('/categories/{category}', [AdminCategoryController::class, 'update']);
+            Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
             Route::get('/businesses', [AdminBusinessController::class, 'index']);
             Route::patch('/businesses/{business}/status', [AdminBusinessController::class, 'updateStatus']);
             Route::get('/users', [AdminUserController::class, 'index']);
             Route::patch('/users/{user}/status', [AdminUserController::class, 'updateStatus']);
             Route::get('/appointments', [AdminAppointmentController::class, 'index']);
+            Route::post('/appointments/{appointment}/cancel', [AdminAppointmentController::class, 'cancel']);
         });
 });

@@ -3,14 +3,24 @@ import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/FormFields'
-import { Alert, Badge, Card } from '../../../components/ui/Primitives'
+import { Alert, Badge, Card, PageHeader } from '../../../components/ui/Primitives'
+import { useToast } from '../../../components/ui/Toast'
 import { extractApiError } from '../../../lib/axios'
 import { useAuth } from '../hooks/useAuth'
-import { updateProfileSchema, type UpdateProfileInput } from '../schemas/authSchemas'
+import {
+  changePasswordSchema,
+  updateProfileSchema,
+  type ChangePasswordInput,
+  type UpdateProfileInput,
+} from '../schemas/authSchemas'
 
 export function ProfilePage() {
   const { user, updateProfile } = useAuth()
-  const [status, setStatus] = useState<{ tone: 'emerald' | 'rose'; message: string } | null>(null)
+  const { notify } = useToast()
+  const [profileStatus, setProfileStatus] = useState<{ tone: 'emerald' | 'rose'; message: string } | null>(
+    null,
+  )
+  const [pwStatus, setPwStatus] = useState<{ tone: 'emerald' | 'rose'; message: string } | null>(null)
 
   const formValues = useMemo(
     () => ({
@@ -21,43 +31,113 @@ export function ProfilePage() {
   )
 
   const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
+    register: registerProfile,
+    handleSubmit: handleProfileSubmit,
+    formState: { errors: profileErrors, isSubmitting: savingProfile },
   } = useForm<UpdateProfileInput>({
     resolver: zodResolver(updateProfileSchema),
     values: formValues,
   })
 
-  const onSubmit = async (values: UpdateProfileInput) => {
-    setStatus(null)
+  const {
+    register: registerPw,
+    handleSubmit: handlePwSubmit,
+    reset: resetPw,
+    formState: { errors: pwErrors, isSubmitting: savingPw },
+  } = useForm<ChangePasswordInput>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      current_password: '',
+      password: '',
+      password_confirmation: '',
+    },
+  })
+
+  const onSaveProfile = async (values: UpdateProfileInput) => {
+    setProfileStatus(null)
     try {
       await updateProfile(values)
-      setStatus({ tone: 'emerald', message: 'Profile updated successfully.' })
+      setProfileStatus({ tone: 'emerald', message: 'Profile information updated.' })
+      notify({ tone: 'success', title: 'Profile updated' })
     } catch (err) {
-      setStatus({ tone: 'rose', message: extractApiError(err).message })
+      setProfileStatus({ tone: 'rose', message: extractApiError(err).message })
+    }
+  }
+
+  const onChangePassword = async (values: ChangePasswordInput) => {
+    setPwStatus(null)
+    try {
+      await updateProfile(values)
+      resetPw()
+      setPwStatus({ tone: 'emerald', message: 'Password updated and other API tokens revoked.' })
+      notify({ tone: 'success', title: 'Password updated' })
+    } catch (err) {
+      const parsed = extractApiError(err)
+      const firstErr = parsed.errors ? Object.values(parsed.errors)[0]?.[0] : undefined
+      setPwStatus({ tone: 'rose', message: firstErr ?? parsed.message })
     }
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Account Settings</h1>
-          <p className="text-sm text-slate-500">Manage your personal contact information</p>
-        </div>
-        {user && <Badge tone="indigo">{user.role.replace('_', ' ')}</Badge>}
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        title="Profile & Security"
+        subtitle="Manage your personal contact details and account password."
+        actions={user ? <Badge tone="teal">{user.role.replace('_', ' ')}</Badge> : undefined}
+      />
 
       <Card className="p-6">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {status && <Alert tone={status.tone} message={status.message} />}
-          <Input label="Email" value={user?.email ?? ''} disabled className="bg-slate-50 text-slate-500" />
-          <Input label="Full name" error={errors.name?.message} {...register('name')} />
-          <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
+        <h2 className="mb-4 text-base font-bold text-zinc-950">Personal Information</h2>
+        <form onSubmit={handleProfileSubmit(onSaveProfile)} className="space-y-4">
+          {profileStatus && <Alert tone={profileStatus.tone} message={profileStatus.message} />}
+          <Input
+            label="Email"
+            value={user?.email ?? ''}
+            disabled
+            className="bg-zinc-50 text-zinc-500"
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Full name" error={profileErrors.name?.message} {...registerProfile('name')} />
+            <Input label="Phone" error={profileErrors.phone?.message} {...registerProfile('phone')} />
+          </div>
           <div className="flex justify-end">
-            <Button type="submit" isLoading={isSubmitting}>
+            <Button type="submit" variant="secondary" isLoading={savingProfile}>
               Save changes
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <Card className="p-6">
+        <h2 className="mb-1 text-base font-bold text-zinc-950">Change Password</h2>
+        <p className="mb-4 text-xs text-zinc-500">
+          Updating your password requires your current password and revokes older API tokens.
+        </p>
+        <form onSubmit={handlePwSubmit(onChangePassword)} className="space-y-4">
+          {pwStatus && <Alert tone={pwStatus.tone} message={pwStatus.message} />}
+          <Input
+            label="Current password"
+            type="password"
+            error={pwErrors.current_password?.message}
+            {...registerPw('current_password')}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="New password"
+              type="password"
+              error={pwErrors.password?.message}
+              {...registerPw('password')}
+            />
+            <Input
+              label="Confirm new password"
+              type="password"
+              error={pwErrors.password_confirmation?.message}
+              {...registerPw('password_confirmation')}
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" variant="outline" isLoading={savingPw}>
+              Update password
             </Button>
           </div>
         </form>

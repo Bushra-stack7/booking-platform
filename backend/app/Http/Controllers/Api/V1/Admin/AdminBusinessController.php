@@ -16,7 +16,9 @@ class AdminBusinessController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Business::query()->with('owner');
+        $query = Business::query()
+            ->with('owner')
+            ->withCount(['services', 'appointments']);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -26,7 +28,8 @@ class AdminBusinessController extends Controller
             $query->where(function ($q) use ($search): void {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('category', 'like', "%{$search}%");
             });
         }
 
@@ -37,11 +40,16 @@ class AdminBusinessController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::enum(BusinessStatus::class)],
+            'moderation_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $business->status = BusinessStatus::from($validated['status']);
+        $nextStatus = BusinessStatus::from($validated['status']);
+        $business->status = $nextStatus;
+        $business->moderation_reason = $nextStatus === BusinessStatus::Approved
+            ? null
+            : ($validated['moderation_reason'] ?? $business->moderation_reason);
         $business->save();
-        $business->load('owner');
+        $business->load('owner')->loadCount(['services', 'appointments']);
 
         return (new BusinessResource($business))
             ->response()

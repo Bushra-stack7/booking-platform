@@ -15,11 +15,12 @@ class Business extends Model
     use HasFactory, SoftDeletes;
 
     /**
-     * Excludes 'owner_id' and 'status' so ownership and moderation status are assigned explicitly.
+     * Excludes 'owner_id', 'status', and 'moderation_reason' so ownership and moderation are assigned explicitly.
      *
      * @var list<string>
      */
     protected $fillable = [
+        'category_id',
         'name',
         'slug',
         'description',
@@ -62,6 +63,11 @@ class Business extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function categoryRecord(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'category_id');
     }
 
     public function services(): HasMany

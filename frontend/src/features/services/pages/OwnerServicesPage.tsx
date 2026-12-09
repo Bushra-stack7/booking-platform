@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { BriefcaseBusiness, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { Button } from '../../../components/ui/Button'
 import { Dialog } from '../../../components/ui/Dialog'
 import { Input, Textarea } from '../../../components/ui/FormFields'
-import { Alert, Badge, Card, Spinner } from '../../../components/ui/Primitives'
+import { Alert, Badge, Card, EmptyState, PageHeader, Spinner } from '../../../components/ui/Primitives'
+import { useToast } from '../../../components/ui/Toast'
 import { extractApiError } from '../../../lib/axios'
-import { formatMoney } from '../../../lib/date'
+import { formatDuration, formatMoney } from '../../../lib/date'
 import type { Service } from '../../../types/models'
 import { useActiveOwnerBusiness } from '../../businesses/hooks/useActiveOwnerBusiness'
 import { serviceSchema, type ServiceFormInput } from '../../businesses/schemas/businessSchemas'
@@ -19,6 +20,7 @@ import {
 } from '../api/servicesApi'
 
 export function OwnerServicesPage() {
+  const { notify } = useToast()
   const { activeBusiness, isLoading: loadingBiz } = useActiveOwnerBusiness()
   const businessId = activeBusiness?.id ?? 0
   const { data: services = [], isLoading: loadingServices } = useOwnerServices(activeBusiness?.id)
@@ -26,6 +28,7 @@ export function OwnerServicesPage() {
   const updateService = useUpdateService(businessId)
   const deleteService = useDeleteService(businessId)
 
+  const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Service | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -77,6 +80,15 @@ export function OwnerServicesPage() {
     setModalOpen(true)
   }
 
+  const handleDelete = async (svc: Service) => {
+    try {
+      await deleteService.mutateAsync(svc.id)
+      notify({ tone: 'success', title: `Removed "${svc.name}"` })
+    } catch (err) {
+      notify({ tone: 'error', title: 'Delete failed', description: extractApiError(err).message })
+    }
+  }
+
   const onSubmit = async (values: ServiceFormInput) => {
     setFormError(null)
     const payload = {
@@ -91,8 +103,10 @@ export function OwnerServicesPage() {
     try {
       if (editing) {
         await updateService.mutateAsync({ serviceId: editing.id, payload })
+        notify({ tone: 'success', title: 'Service updated' })
       } else {
         await createService.mutateAsync(payload)
+        notify({ tone: 'success', title: 'Service created' })
       }
       setModalOpen(false)
     } catch (err) {
@@ -100,47 +114,72 @@ export function OwnerServicesPage() {
     }
   }
 
+  const filtered = services.filter((s) =>
+    s.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Services Catalog</h1>
-          <p className="text-sm text-slate-500">
-            Define service durations and prices for {activeBusiness.name}.
-          </p>
+      <PageHeader
+        title="Services Catalog"
+        subtitle={`Configure durations, pricing, and visibility for ${activeBusiness.name}.`}
+        actions={
+          <Button variant="secondary" onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add Service
+          </Button>
+        }
+      />
+
+      {services.length > 0 && (
+        <div className="relative max-w-xs">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter services..."
+            className="w-full rounded-lg border border-zinc-200 bg-white py-2 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-700 focus:outline-none"
+          />
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Service
-        </Button>
-      </div>
+      )}
 
       {loadingServices ? (
         <Spinner label="Loading services..." />
-      ) : services.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-slate-500">
-          No services yet. Click &ldquo;Add Service&rdquo; to create your first bookable service.
-        </Card>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<BriefcaseBusiness className="h-5 w-5" />}
+          title={services.length === 0 ? 'No services created yet' : 'No matching services'}
+          description="Add bookable services with duration (multiple of 5 minutes) and pricing."
+          action={
+            services.length === 0 ? (
+              <Button variant="secondary" onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                Add First Service
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {services.map((svc) => (
+          {filtered.map((svc) => (
             <Card key={svc.id} className="flex flex-col justify-between p-5">
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">{svc.name}</h3>
+                  <h3 className="text-base font-bold text-zinc-950">{svc.name}</h3>
                   <Badge tone={svc.is_active ? 'emerald' : 'slate'}>
                     {svc.is_active ? 'Active' : 'Inactive'}
                   </Badge>
                 </div>
-                {svc.description && <p className="mt-1 text-sm text-slate-600">{svc.description}</p>}
+                {svc.description && <p className="mt-1.5 text-sm text-zinc-600">{svc.description}</p>}
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <div className="text-sm text-slate-600">
-                  <span className="font-semibold text-slate-900">
+              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
+                <div className="text-sm text-zinc-600">
+                  <span className="font-bold text-zinc-950">
                     {formatMoney(svc.price_cents, svc.currency)}
                   </span>{' '}
-                  · {svc.duration_minutes} mins
+                  · {formatDuration(svc.duration_minutes)}
                 </div>
                 <div className="flex items-center gap-2">
                   <Button variant="outline" size="sm" onClick={() => openEdit(svc)}>
@@ -150,8 +189,9 @@ export function OwnerServicesPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => deleteService.mutate(svc.id)}
+                    onClick={() => handleDelete(svc)}
                     className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    aria-label={`Delete ${svc.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -190,10 +230,10 @@ export function OwnerServicesPage() {
             <Input label="Currency" maxLength={3} error={errors.currency?.message} {...register('currency')} />
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-zinc-700">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="h-4 w-4 rounded border-zinc-300 text-teal-700 focus:ring-teal-700"
               {...register('is_active')}
             />
             Service is active and bookable online
@@ -203,8 +243,8 @@ export function OwnerServicesPage() {
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" isLoading={isSubmitting}>
-              {editing ? 'Update' : 'Create'}
+            <Button type="submit" variant="secondary" isLoading={isSubmitting}>
+              {editing ? 'Update Service' : 'Create Service'}
             </Button>
           </div>
         </form>

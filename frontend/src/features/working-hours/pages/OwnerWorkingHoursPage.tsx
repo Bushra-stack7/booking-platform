@@ -1,7 +1,8 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Copy, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../../components/ui/Button'
-import { Alert, Card, Spinner } from '../../../components/ui/Primitives'
+import { Alert, Card, PageHeader, Spinner } from '../../../components/ui/Primitives'
+import { useToast } from '../../../components/ui/Toast'
 import { extractApiError } from '../../../lib/axios'
 import { DAY_NAMES } from '../../../lib/date'
 import type { WorkingHour } from '../../../types/models'
@@ -18,6 +19,7 @@ function buildDefaultWeek(): WorkingHour[] {
 }
 
 export function OwnerWorkingHoursPage() {
+  const { notify } = useToast()
   const { activeBusiness, isLoading: loadingBiz } = useActiveOwnerBusiness()
   const { data: savedHours, isLoading: loadingHours } = useOwnerWorkingHours(activeBusiness?.id)
   const upsertHours = useUpsertWorkingHours(activeBusiness?.id ?? 0)
@@ -62,8 +64,8 @@ export function OwnerWorkingHoursPage() {
       ...shifts.filter((s) => !(s.day_of_week === day && s.is_closed)),
       {
         day_of_week: day,
-        start_time: '13:00',
-        end_time: '17:00',
+        start_time: '13:30',
+        end_time: '17:30',
         is_closed: false,
       },
     ])
@@ -77,35 +79,62 @@ export function OwnerWorkingHoursPage() {
     setDraftShifts(next)
   }
 
+  const copyMondayToWeekdays = () => {
+    const mondayEntries = shifts.filter((s) => s.day_of_week === 1)
+    if (mondayEntries.length === 0) return
+    const weekendOrMon = shifts.filter((s) => s.day_of_week === 0 || s.day_of_week === 1 || s.day_of_week === 6)
+    const copied: WorkingHour[] = []
+    for (const day of [2, 3, 4, 5]) {
+      for (const entry of mondayEntries) {
+        copied.push({
+          day_of_week: day,
+          start_time: entry.start_time,
+          end_time: entry.end_time,
+          is_closed: entry.is_closed,
+        })
+      }
+    }
+    setDraftShifts(
+      [...weekendOrMon, ...copied].sort(
+        (a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time),
+      ),
+    )
+    notify({ tone: 'info', title: 'Copied Monday schedule to Tue–Fri', description: 'Click Save Schedule to apply.' })
+  }
+
   const handleSave = async () => {
     setFeedback(null)
     try {
       const updated = await upsertHours.mutateAsync(shifts)
       setDraftShifts(updated)
       setFeedback({ tone: 'emerald', message: 'Working hours saved.' })
+      notify({ tone: 'success', title: 'Working hours saved' })
     } catch (err) {
       setFeedback({ tone: 'rose', message: extractApiError(err).message })
     }
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Weekly Working Hours</h1>
-          <p className="text-sm text-slate-500">
-            Timezone: <span className="font-medium text-slate-700">{activeBusiness.timezone}</span>.
-            Add split shifts for lunch breaks.
-          </p>
-        </div>
-        <Button onClick={handleSave} isLoading={upsertHours.isPending}>
-          Save Schedule
-        </Button>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        title="Weekly Working Hours & Breaks"
+        subtitle={`Timezone: ${activeBusiness.timezone}. Add multiple shifts per day to configure lunch or midday breaks.`}
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={copyMondayToWeekdays}>
+              <Copy className="h-3.5 w-3.5" />
+              Copy Mon to Tue–Fri
+            </Button>
+            <Button variant="secondary" onClick={handleSave} isLoading={upsertHours.isPending}>
+              Save Schedule
+            </Button>
+          </>
+        }
+      />
 
       {feedback && <Alert tone={feedback.tone} message={feedback.message} />}
 
-      <Card className="divide-y divide-slate-200">
+      <Card className="divide-y divide-zinc-200">
         {DAY_NAMES.map((dayName, day) => {
           const dayEntries = shifts
             .map((item, idx) => ({ item, idx }))
@@ -115,18 +144,18 @@ export function OwnerWorkingHoursPage() {
 
           return (
             <div key={dayName} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-center gap-3 sm:w-44">
+              <label className="flex cursor-pointer items-center gap-3 sm:w-44">
                 <input
                   type="checkbox"
                   checked={!isClosed}
                   onChange={(e) => toggleDayClosed(day, !e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="h-4 w-4 rounded border-zinc-300 text-teal-700 focus:ring-teal-700"
                 />
-                <span className="text-sm font-semibold text-slate-800">{dayName}</span>
-              </div>
+                <span className="text-sm font-semibold text-zinc-900">{dayName}</span>
+              </label>
 
               {isClosed ? (
-                <span className="text-sm text-slate-400">Closed</span>
+                <span className="text-xs font-medium text-zinc-400">Closed all day</span>
               ) : (
                 <div className="flex-1 space-y-2">
                   {dayEntries.map(({ item, idx }) => (
@@ -135,19 +164,19 @@ export function OwnerWorkingHoursPage() {
                         type="time"
                         value={item.start_time}
                         onChange={(e) => updateShift(idx, { start_time: e.target.value })}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                        className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900"
                       />
-                      <span className="text-slate-400">to</span>
+                      <span className="text-xs text-zinc-400">to</span>
                       <input
                         type="time"
                         value={item.end_time}
                         onChange={(e) => updateShift(idx, { end_time: e.target.value })}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                        className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900"
                       />
                       <button
                         type="button"
                         onClick={() => removeShift(idx, day)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
                         title="Remove shift"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -157,10 +186,10 @@ export function OwnerWorkingHoursPage() {
                   <button
                     type="button"
                     onClick={() => addSplitShift(day)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Add shift
+                    Add shift (break gap)
                   </button>
                 </div>
               )}
