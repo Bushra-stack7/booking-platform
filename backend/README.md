@@ -1,58 +1,35 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Booking API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The backend is the Laravel JSON API for the Booking React application. It provides public discovery and availability endpoints, Sanctum session authentication, and client, business-owner, and administrator API routes under `/api/v1`.
 
-## About Laravel
+For complete project setup, database-safety guidance, frontend commands, and verification instructions, see the [project README](../README.md).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Backend development
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+From this directory, install PHP dependencies, configure `.env` with a local database you have verified, and apply migrations only to that intended development database:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```powershell
+composer install
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+} else {
+    Write-Output ".env already exists; leaving it unchanged."
+};
+php artisan key:generate
+php artisan migrate
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Set a private local-only `DEMO_ACCOUNT_PASSWORD` value in `.env` before running `php artisan db:seed`. The seeder fails before writing data when the value is missing, refuses to run outside local/testing environments, and does not replace existing demo-account passwords. Review `DatabaseSeeder.php` and use it only with disposable local data.
 
-## Contributing
+For backend tests, follow the guarded PowerShell command in the root README, which targets only the isolated `booking-test` database. `RefreshDatabase` recreates the selected schema; never point the test suite at `booking` or another database containing data to preserve. The PHPUnit configuration's SQLite default is not the MySQL verification path.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Production deployment
 
-## Code of Conduct
+Set deployment-specific values through the hosting platform's environment or secret manager; do not commit production credentials. Before accepting production traffic:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Set `APP_ENV=production` and `APP_DEBUG=false`.
+- Serve the application over HTTPS, enable HSTS at the TLS-terminating edge, and set `SESSION_SECURE_COOKIE=true`. The session cookie defaults to secure in production while remaining usable over local HTTP.
+- Keep `SESSION_HTTP_ONLY=true`. Use `SESSION_SAME_SITE=lax` for a same-site SPA/API deployment; cross-site cookie deployments require `SESSION_SAME_SITE=none` together with HTTPS and secure cookies.
+- Set `CORS_ALLOWED_ORIGINS` to the exact HTTPS frontend origin(s) and `SANCTUM_STATEFUL_DOMAINS` to the corresponding frontend host(s), including ports where applicable. Do not use wildcard origins with credentialed requests.
+- Configure a production mail transport and sender for password reset messages; `MAIL_MAILER=log` is for local development only.

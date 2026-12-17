@@ -62,7 +62,7 @@ class AvailabilityServiceTest extends TestCase
 
         // Confirmed booking 09:30-10:30 EST -> blocks 09:00-10:00, 09:30-10:30, 10:00-11:00
         $client = User::factory()->create();
-        $appt = new Appointment();
+        $appt = new Appointment;
         $appt->reference_code = 'BK-TEST0001';
         $appt->business_id = $business->id;
         $appt->service_id = $service->id;

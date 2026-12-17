@@ -55,6 +55,9 @@ class CreateAppointmentAction
         $this->availabilityService->assertValidBookingWindow($business, $startsAtUtc, $endsAtUtc, $nowUtc);
 
         return DB::transaction(function () use ($business, $service, $client, $startsAtUtc, $endsAtUtc, $data, $nowUtc): Appointment {
+            // Use client-then-business lock order for every booking write.
+            User::query()->whereKey($client->id)->lockForUpdate()->firstOrFail();
+
             // Serialize concurrent booking writes per business using pessimistic row lock.
             $lockedBusiness = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
 
@@ -98,7 +101,7 @@ class CreateAppointmentAction
             ]);
 
             return $appointment->load(['business', 'service', 'statusHistories.changedByUser']);
-        });
+        }, 3);
     }
 
     private function generateReferenceCode(): string

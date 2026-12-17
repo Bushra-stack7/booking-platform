@@ -7,6 +7,7 @@ use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
 use App\Models\Business;
 use App\Models\Service;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
@@ -241,7 +242,7 @@ class AvailabilityService
     /**
      * Check whether a UTC candidate window overlaps any range collection.
      *
-     * @param  iterable<object{starts_at: CarbonImmutable|\Carbon\Carbon, ends_at: CarbonImmutable|\Carbon\Carbon}>  $ranges
+     * @param  iterable<object{starts_at: CarbonImmutable|Carbon, ends_at: CarbonImmutable|Carbon}>  $ranges
      */
     private function overlapsAny(CarbonImmutable $startUtc, CarbonImmutable $endUtc, iterable $ranges): bool
     {

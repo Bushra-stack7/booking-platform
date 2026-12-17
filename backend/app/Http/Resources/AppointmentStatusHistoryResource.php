@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\AppointmentStatusHistory;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\AppointmentStatusHistory */
+/** @mixin AppointmentStatusHistory */
 class AppointmentStatusHistoryResource extends JsonResource
 {
     /**

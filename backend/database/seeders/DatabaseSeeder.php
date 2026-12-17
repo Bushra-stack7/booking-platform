@@ -17,11 +17,39 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $runtimeEnvironment = app()->environment();
+        $configuredEnvironment = config('app.env');
+        if (
+            ! in_array($runtimeEnvironment, ['local', 'testing'], true)
+            || ! is_string($configuredEnvironment)
+            || $configuredEnvironment !== $runtimeEnvironment
+        ) {
+            throw new RuntimeException('Demo accounts can only be seeded in local or testing environments.');
+        }
+
+        $demoPassword = config('app.demo_account_password');
+
+        if (! is_string($demoPassword) || trim($demoPassword) === '') {
+            throw new RuntimeException('Set DEMO_ACCOUNT_PASSWORD in backend/.env before running the database seeder.');
+        }
+
+        if (
+            ! mb_check_encoding($demoPassword, 'UTF-8')
+            || mb_strlen($demoPassword, 'UTF-8') < 12
+            || $demoPassword !== trim($demoPassword)
+            || preg_match('/\p{Cc}/u', $demoPassword) !== 0
+        ) {
+            throw new RuntimeException('DEMO_ACCOUNT_PASSWORD must be at least 12 characters and contain no surrounding whitespace or control characters.');
+        }
+
+        $this->assertExistingDemoIdentitiesAreSafe();
+
         $categoriesData = [
             [
                 'name' => 'Hair Salons',
@@ -69,7 +97,7 @@ class DatabaseSeeder extends Seeder
 
         $categories = [];
         foreach ($categoriesData as $cat) {
-            $categories[$cat['slug']] = Category::updateOrCreate(
+            $categories[$cat['slug']] = Category::firstOrCreate(
                 ['slug' => $cat['slug']],
                 [
                     'name' => $cat['name'],
@@ -81,11 +109,11 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        $admin = $this->upsertUser('admin@reservly.test', 'Platform Admin', UserRole::Admin, '+1 555 000 0001');
-        $owner1 = $this->upsertUser('owner@reservly.test', 'Elena Vance', UserRole::BusinessOwner, '+1 555 111 2222');
-        $owner2 = $this->upsertUser('trainer@reservly.test', 'Devon Brooks', UserRole::BusinessOwner, '+1 555 444 5555');
-        $client1 = $this->upsertUser('client@reservly.test', 'Marcus Reed', UserRole::Client, '+1 555 333 4444');
-        $client2 = $this->upsertUser('claire@reservly.test', 'Claire Laurent', UserRole::Client, '+1 555 666 7777');
+        $admin = $this->upsertUser('admin@reservly.test', 'Platform Admin', UserRole::Admin, '+1 555 000 0001', $demoPassword);
+        $owner1 = $this->upsertUser('owner@reservly.test', 'Elena Vance', UserRole::BusinessOwner, '+1 555 111 2222', $demoPassword);
+        $owner2 = $this->upsertUser('trainer@reservly.test', 'Devon Brooks', UserRole::BusinessOwner, '+1 555 444 5555', $demoPassword);
+        $client1 = $this->upsertUser('client@reservly.test', 'Marcus Reed', UserRole::Client, '+1 555 333 4444', $demoPassword);
+        $client2 = $this->upsertUser('claire@reservly.test', 'Claire Laurent', UserRole::Client, '+1 555 666 7777', $demoPassword);
 
         // 1. Hair Salon & Beauty Studio (Approved)
         $aura = $this->upsertBusiness([
@@ -288,20 +316,24 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function upsertUser(string $email, string $name, UserRole $role, string $phone): User
+    private function upsertUser(string $email, string $name, UserRole $role, string $phone, string $password): User
     {
-        $user = User::firstOrCreate(
+        $user = User::withTrashed()->firstOrCreate(
             ['email' => $email],
             [
                 'name' => $name,
-                'password' => Hash::make('Password123'),
+                'password' => Hash::make($password),
                 'phone' => $phone,
             ],
         );
-        $user->name = $name;
-        $user->phone = $phone;
-        $user->role = $role;
-        $user->is_active = true;
+
+        if ($user->wasRecentlyCreated) {
+            $user->role = $role;
+            $user->is_active = true;
+        }
+        if ($user->trashed()) {
+            $user->restore();
+        }
         $user->save();
 
         return $user;
@@ -317,17 +349,17 @@ class DatabaseSeeder extends Seeder
         $status = $attributes['status'];
         unset($attributes['slug'], $attributes['owner_id'], $attributes['status']);
 
-        $business = Business::firstOrCreate(
-            ['slug' => $slug],
-            [
-                ...$attributes,
-                'owner_id' => $ownerId,
-                'status' => $status,
-            ],
-        );
-        $business->fill($attributes);
+        $business = Business::withTrashed()->firstOrNew(['slug' => $slug]);
+        if (! $business->exists) {
+            $business->fill($attributes);
+        }
         $business->owner_id = $ownerId;
         $business->status = $status;
+        $business->categoryRecord()->associate($attributes['category_id']);
+        $business->category = $attributes['category'];
+        if ($business->trashed()) {
+            $business->restore();
+        }
         $business->save();
 
         return $business;
@@ -335,8 +367,8 @@ class DatabaseSeeder extends Seeder
 
     private function upsertService(Business $business, string $name, string $description, int $duration, int $priceCents): Service
     {
-        return Service::firstOrCreate(
-            ['business_id' => $business->id, 'name' => $name],
+        $service = $business->services()->withTrashed()->firstOrCreate(
+            ['name' => $name],
             [
                 'description' => $description,
                 'duration_minutes' => $duration,
@@ -345,6 +377,49 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ],
         );
+
+        if ($service->trashed()) {
+            $service->restore();
+        }
+
+        return $service;
+    }
+
+    private function assertExistingDemoIdentitiesAreSafe(): void
+    {
+        $demoUsers = [
+            'admin@reservly.test' => UserRole::Admin,
+            'owner@reservly.test' => UserRole::BusinessOwner,
+            'trainer@reservly.test' => UserRole::BusinessOwner,
+            'client@reservly.test' => UserRole::Client,
+            'claire@reservly.test' => UserRole::Client,
+        ];
+
+        foreach ($demoUsers as $email => $role) {
+            $user = User::withTrashed()->where('email', $email)->first();
+            if ($user !== null && $user->role !== $role) {
+                throw new RuntimeException('An existing record conflicts with a reserved demo account identity.');
+            }
+        }
+
+        $demoBusinessOwners = [
+            'aura-wellness-studio' => 'owner@reservly.test',
+            'atelier-noir-salon' => 'owner@reservly.test',
+            'apex-kinetic-coaching' => 'trainer@reservly.test',
+            'lumiere-skin-lounge' => 'trainer@reservly.test',
+        ];
+
+        foreach ($demoBusinessOwners as $slug => $expectedOwnerEmail) {
+            $business = Business::withTrashed()->where('slug', $slug)->first();
+            if ($business === null) {
+                continue;
+            }
+
+            $owner = User::withTrashed()->find($business->owner_id);
+            if ($owner === null || $owner->email !== $expectedOwnerEmail) {
+                throw new RuntimeException('An existing record conflicts with a reserved demo business identity.');
+            }
+        }
     }
 
     private function seedSplitWeekHours(Business $business): void

@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\BusinessTimeOff;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\BusinessTimeOff */
+/** @mixin BusinessTimeOff */
 class TimeOffResource extends JsonResource
 {
     /**

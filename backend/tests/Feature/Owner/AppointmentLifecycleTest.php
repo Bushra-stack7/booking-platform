@@ -70,11 +70,54 @@ class AppointmentLifecycleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.internal_notes', 'VIP client preference noted');
 
+        $originalHistoryCount = $appointment->statusHistories()->count();
+
+        $this->actingAs($owner)
+            ->postJson("/api/v1/owner/businesses/{$business->id}/appointments/{$appointment->id}/complete")
+            ->assertStatus(409)
+            ->assertJsonPath(
+                'message',
+                'Appointments can only be marked completed or no-show after their scheduled end time.',
+            );
+
+        $this->actingAs($owner)
+            ->postJson("/api/v1/owner/businesses/{$business->id}/appointments/{$appointment->id}/no-show")
+            ->assertStatus(409)
+            ->assertJsonPath(
+                'message',
+                'Appointments can only be marked completed or no-show after their scheduled end time.',
+            );
+
+        $this->assertSame(AppointmentStatus::Confirmed, $appointment->fresh()->status);
+        $this->assertSame($originalHistoryCount, $appointment->statusHistories()->count());
+
+        $this->travelTo($appointment->ends_at);
+        $this->actingAs($owner)
+            ->postJson("/api/v1/owner/businesses/{$business->id}/appointments/{$appointment->id}/complete")
+            ->assertStatus(409);
+
+        $secondAppointment = app(CreateAppointmentAction::class)->execute($client, [
+            'business_id' => $business->id,
+            'service_id' => $service->id,
+            'starts_at' => $slot->addHours(2)->toIso8601String(),
+        ]);
+        $this->actingAs($owner)
+            ->postJson("/api/v1/owner/businesses/{$business->id}/appointments/{$secondAppointment->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('data.status', AppointmentStatus::Confirmed->value);
+
+        $this->travelTo($secondAppointment->ends_at->addMinute());
+
         $this->actingAs($owner)
             ->postJson("/api/v1/owner/businesses/{$business->id}/appointments/{$appointment->id}/complete")
             ->assertOk()
             ->assertJsonPath('data.status', AppointmentStatus::Completed->value)
             ->assertJsonCount(3, 'data.status_histories');
+
+        $this->actingAs($owner)
+            ->postJson("/api/v1/owner/businesses/{$business->id}/appointments/{$secondAppointment->id}/no-show")
+            ->assertOk()
+            ->assertJsonPath('data.status', AppointmentStatus::NoShow->value);
 
         // Terminal state rejects subsequent cancellation
         $this->actingAs($owner)

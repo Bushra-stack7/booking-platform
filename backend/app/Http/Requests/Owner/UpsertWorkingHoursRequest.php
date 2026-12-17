@@ -63,6 +63,7 @@ class UpsertWorkingHoursRequest extends FormRequest
                             "hours.{$firstIdx}.is_closed",
                             'A day marked as closed cannot have additional working shifts.',
                         );
+
                         continue;
                     }
 

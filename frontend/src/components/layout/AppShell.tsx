@@ -18,9 +18,10 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../ui/Button'
+import { Spinner } from '../ui/Primitives'
 import { useAuth } from '../../features/auth/hooks/useAuth'
 import { useActiveOwnerBusiness } from '../../features/businesses/hooks/useActiveOwnerBusiness'
 
@@ -257,7 +258,9 @@ export function AppShell() {
             )}
 
             <main className="flex-1 p-4 sm:p-6 lg:p-8">
-              <Outlet />
+              <Suspense fallback={<Spinner label="Loading page..." />}>
+                <Outlet />
+              </Suspense>
             </main>
           </div>
         </div>
@@ -412,7 +415,9 @@ export function AppShell() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-        <Outlet />
+        <Suspense fallback={<Spinner label="Loading page..." />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <footer className="border-t border-zinc-200 bg-white">

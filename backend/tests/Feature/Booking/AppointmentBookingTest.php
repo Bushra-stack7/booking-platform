@@ -136,4 +136,25 @@ class AppointmentBookingTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['starts_at']);
     }
+
+    public function test_different_clients_can_book_independent_businesses(): void
+    {
+        [$firstBusiness, $firstService] = $this->setupBookableBusiness();
+        [$secondBusiness, $secondService] = $this->setupBookableBusiness();
+        $firstClient = User::factory()->create();
+        $secondClient = User::factory()->create();
+        $slot = CarbonImmutable::now('UTC')->addDays(3)->setTime(10, 0)->toIso8601String();
+
+        $this->actingAs($firstClient)->postJson('/api/v1/appointments', [
+            'business_id' => $firstBusiness->id,
+            'service_id' => $firstService->id,
+            'starts_at' => $slot,
+        ])->assertCreated();
+
+        $this->actingAs($secondClient)->postJson('/api/v1/appointments', [
+            'business_id' => $secondBusiness->id,
+            'service_id' => $secondService->id,
+            'starts_at' => $slot,
+        ])->assertCreated();
+    }
 }

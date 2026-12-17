@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Business;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Business */
+/** @mixin Business */
 class BusinessResource extends JsonResource
 {
     /**

@@ -1,12 +1,25 @@
 import { ArrowRight, Building2, CalendarCheck2, DollarSign, FolderKanban, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Card, PageHeader, Spinner } from '../../../components/ui/Primitives'
+import { Button } from '../../../components/ui/Button'
+import { Alert, Card, PageHeader, Spinner } from '../../../components/ui/Primitives'
+import { extractApiError } from '../../../lib/axios'
 import { formatMoney } from '../../../lib/date'
 import { StatCard } from '../../dashboard/components/StatCard'
 import { useAdminDashboard } from '../api/adminApi'
 
 export function AdminDashboardPage() {
-  const { data: stats, isLoading } = useAdminDashboard()
+  const { data: stats, isLoading, isError, error, refetch, isFetching } = useAdminDashboard()
+
+  if (isError && !stats) {
+    return (
+      <Card className="space-y-4 p-5">
+        <Alert tone="rose" message={extractApiError(error).message} />
+        <Button onClick={() => void refetch()} isLoading={isFetching}>
+          Retry
+        </Button>
+      </Card>
+    )
+  }
 
   if (isLoading || !stats) return <Spinner label="Loading platform metrics..." />
 

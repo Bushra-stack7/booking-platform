@@ -2,31 +2,33 @@ import { createBrowserRouter } from 'react-router-dom'
 import { ProtectedRoute } from '../components/guards/ProtectedRoute'
 import { RoleGuard } from '../components/guards/RoleGuard'
 import { AppShell } from '../components/layout/AppShell'
-import { AdminAppointmentsPage } from '../features/admin/pages/AdminAppointmentsPage'
-import { AdminBusinessesPage } from '../features/admin/pages/AdminBusinessesPage'
-import { AdminCategoriesPage } from '../features/admin/pages/AdminCategoriesPage'
-import { AdminDashboardPage } from '../features/admin/pages/AdminDashboardPage'
-import { AdminUsersPage } from '../features/admin/pages/AdminUsersPage'
-import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage'
-import { LoginPage } from '../features/auth/pages/LoginPage'
-import { ProfilePage } from '../features/auth/pages/ProfilePage'
-import { RegisterPage } from '../features/auth/pages/RegisterPage'
-import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
-import { AppointmentDetailPage } from '../features/bookings/pages/AppointmentDetailPage'
-import { BookAppointmentPage } from '../features/bookings/pages/BookAppointmentPage'
-import { ClientBookingsPage } from '../features/bookings/pages/ClientBookingsPage'
-import { BusinessDetailPage } from '../features/businesses/pages/BusinessDetailPage'
-import { ExploreBusinessesPage } from '../features/businesses/pages/ExploreBusinessesPage'
-import { LandingPage } from '../features/businesses/pages/LandingPage'
-import { OwnerBusinessProfilePage } from '../features/businesses/pages/OwnerBusinessProfilePage'
-import { ServiceDetailPage } from '../features/businesses/pages/ServiceDetailPage'
-import { OwnerBookingsPage } from '../features/calendar/pages/OwnerBookingsPage'
-import { OwnerCalendarPage } from '../features/calendar/pages/OwnerCalendarPage'
-import { ClientDashboardPage } from '../features/dashboard/pages/ClientDashboardPage'
-import { OwnerDashboardPage } from '../features/dashboard/pages/OwnerDashboardPage'
-import { OwnerStatisticsPage } from '../features/dashboard/pages/OwnerStatisticsPage'
-import { OwnerServicesPage } from '../features/services/pages/OwnerServicesPage'
-import { OwnerWorkingHoursPage } from '../features/working-hours/pages/OwnerWorkingHoursPage'
+import {
+  AdminAppointmentsPage,
+  AdminBusinessesPage,
+  AdminCategoriesPage,
+  AdminDashboardPage,
+  AdminUsersPage,
+  AppointmentDetailPage,
+  BookAppointmentPage,
+  BusinessDetailPage,
+  ClientBookingsPage,
+  ClientDashboardPage,
+  ExploreBusinessesPage,
+  ForgotPasswordPage,
+  LandingPage,
+  LoginPage,
+  OwnerBookingsPage,
+  OwnerBusinessProfilePage,
+  OwnerCalendarPage,
+  OwnerDashboardPage,
+  OwnerServicesPage,
+  OwnerStatisticsPage,
+  OwnerWorkingHoursPage,
+  ProfilePage,
+  RegisterPage,
+  ResetPasswordPage,
+  ServiceDetailPage,
+} from './lazyPages'
 
 export const router = createBrowserRouter([
   {

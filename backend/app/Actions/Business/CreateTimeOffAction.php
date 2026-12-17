@@ -2,10 +2,13 @@
 
 namespace App\Actions\Business;
 
+use App\Enums\AppointmentStatus;
+use App\Exceptions\SlotUnavailableException;
 use App\Models\Business;
 use App\Models\BusinessTimeOff;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 class CreateTimeOffAction
 {
@@ -14,16 +17,36 @@ class CreateTimeOffAction
      */
     public function execute(Business $business, User $actor, array $data): BusinessTimeOff
     {
-        $timeOff = new BusinessTimeOff([
-            'starts_at' => CarbonImmutable::parse($data['starts_at'])->utc(),
-            'ends_at' => CarbonImmutable::parse($data['ends_at'])->utc(),
-            'reason' => $data['reason'] ?? null,
-        ]);
+        $startsAtUtc = CarbonImmutable::parse($data['starts_at'])->utc();
+        $endsAtUtc = CarbonImmutable::parse($data['ends_at'])->utc();
 
-        $timeOff->business_id = $business->id;
-        $timeOff->created_by = $actor->id;
-        $timeOff->save();
+        return DB::transaction(function () use ($business, $actor, $data, $startsAtUtc, $endsAtUtc): BusinessTimeOff {
+            $lockedBusiness = Business::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
 
-        return $timeOff;
+            $hasAppointmentOverlap = $lockedBusiness->appointments()
+                ->whereIn('status', AppointmentStatus::blockingValues())
+                ->where('starts_at', '<', $endsAtUtc)
+                ->where('ends_at', '>', $startsAtUtc)
+                ->exists();
+
+            if ($hasAppointmentOverlap) {
+                throw new SlotUnavailableException(
+                    'Time off cannot overlap a pending or confirmed appointment.',
+                    'starts_at',
+                );
+            }
+
+            $timeOff = new BusinessTimeOff([
+                'starts_at' => $startsAtUtc,
+                'ends_at' => $endsAtUtc,
+                'reason' => $data['reason'] ?? null,
+            ]);
+
+            $timeOff->business_id = $lockedBusiness->id;
+            $timeOff->created_by = $actor->id;
+            $timeOff->save();
+
+            return $timeOff;
+        }, 3);
     }
 }

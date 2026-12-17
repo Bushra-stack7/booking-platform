@@ -31,19 +31,29 @@ class TransitionAppointmentStatusAction
                 );
             }
 
+            $now = CarbonImmutable::now('UTC');
+
+            if (
+                in_array($targetStatus, [AppointmentStatus::Completed, AppointmentStatus::NoShow], true)
+                && $now->lte($locked->ends_at)
+            ) {
+                throw new InvalidStateTransitionException(
+                    'Appointments can only be marked completed or no-show after their scheduled end time.',
+                );
+            }
+
             if (
                 $targetStatus === AppointmentStatus::Cancelled
                 && $actor->id === $locked->client_id
                 && $locked->business->owner_id !== $actor->id
                 && ! $actor->isAdmin()
-                && CarbonImmutable::now('UTC')->gte($locked->starts_at)
+                && $now->gte($locked->starts_at)
             ) {
                 throw new InvalidStateTransitionException(
                     'Past or already-started appointments cannot be cancelled by the client.',
                 );
             }
 
-            $now = CarbonImmutable::now('UTC');
             $locked->status = $targetStatus;
 
             if ($targetStatus === AppointmentStatus::Confirmed) {
